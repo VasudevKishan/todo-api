@@ -1,17 +1,25 @@
-import { Request, Response, RequestHandler } from 'express';
-import User, { UserType } from '../models/User.js';
-import bcrypt from 'bcrypt';
-import Project from '../models/Project.js';
+import { RequestHandler } from 'express';
+import { UserType } from '../models/User.js';
+
 import {
   createNewUserReqBody,
   createNewUserResBody,
   DeleteUserReqBody,
   DeleteUserResBody,
   getAllUsersResponse,
-  UpdateUserParams,
   UpdateUserReqBody,
   UpdateUserResBody,
 } from '../types/userTypes.js';
+import {
+  isDuplicateUsername,
+  isDuplicateEmail,
+  createUser,
+  getUserById,
+  updateExistingUser,
+  deleteUserById,
+  findAllUsers,
+} from '../services/userService.js';
+import { findAllProjectsOfUser } from '../services/projectService.js';
 
 // @desc Get all users
 // @desc GET /users
@@ -22,18 +30,7 @@ const getAllUsers: RequestHandler<
   Record<string, never>, // no request body
   Record<string, never> // no query params
 > = async (req, res) => {
-  const users = await User.find().select('-password').lean();
-  if (!users?.length) {
-    return res.status(400).json({ message: 'No Users found!' }); // Empty Users DB
-  }
-  // console.log(req.query.sort);
-
-  // const formattedUsers = users.map((u) => ({
-  //   _id: u._id,
-  //   username: u.username,
-  //   email: u.email,
-  //   roles: u.roles,
-  // }));
+  const users: UserType[] = await findAllUsers();
 
   res.json({ users: users });
 };
@@ -56,45 +53,35 @@ const createNewUser: RequestHandler<
   }
 
   // duplicate check
-  const duplicateUser = await User.findOne({
-    $or: [{ email }, { username }],
-  })
-    .collation({ locale: 'en', strength: 2 })
-    .lean()
-    .exec();
-
-  if (duplicateUser) {
-    const isEmailDuplicate =
-      duplicateUser.email.toLowerCase() === email.toLowerCase();
-    const isUsernameDuplicate =
-      duplicateUser.username.toLowerCase() === username.toLowerCase();
-
-    if (isEmailDuplicate) {
-      return res.status(409).json({ message: 'Email already exists!' });
-    }
-
-    if (isUsernameDuplicate) {
-      return res.status(409).json({ message: 'Username already exists!' });
-    }
+  if (await isDuplicateUsername(username)) {
+    return res.status(409).json({ message: 'Username already exists!' });
   }
-  // hash password
-  const hashedPwd = await bcrypt.hash(password, 10);
-  const userObj = {
-    username,
-    email,
-    password: hashedPwd,
-  };
-  const createdUser = await User.create(userObj);
+
+  if (await isDuplicateEmail(email)) {
+    return res.status(409).json({ message: 'Email already exists!' });
+  }
+
+  // // hash password
+  // const hashedPwd = await bcrypt.hash(password, 10);
+  // const userObj = {
+  //   username,
+  //   email,
+  //   password: hashedPwd,
+  // };
+  // const createdUser: UserType = await User.create(userObj);
+  const createdUser: UserType = await createUser(req.body);
 
   if (createdUser)
-    res.status(201).json({ message: `New user ${username} created!` });
-  else res.status(400).json({ message: 'Invalid user data received.' });
+    res
+      .status(201)
+      .json({ message: `New user ${createdUser.username} created!` });
+  else res.status(500).json({ message: 'Error creating new user' });
 };
 
 // -----------------------------------------------------------------------------
 
-// TODO: check logic for admit to update user details
-
+// TODO: check logic for admin to update user details
+// Currently only logged in user can update his details and cannot update others user details
 // @desc update user
 // @desc PATCH /users
 // access Private
@@ -112,21 +99,19 @@ const updateUser: RequestHandler<
     return res.status(400).json({ message: 'All fields are required' });
   }
 
+  if (id !== req.body.id) {
+    return res
+      .status(400)
+      .json({ message: 'Cannot update other users details!' });
+  }
   // find user
-  const user = await User.findById(id).exec();
+  const user = await getUserById(id);
   if (!user) {
-    return res.status(400).json({ message: 'User not found!' });
+    return res.status(404).json({ message: 'User not found!' });
   }
 
-  // Duplicate username
-  const duplicateUsername = await User.findOne({
-    username,
-  })
-    .collation({ locale: 'en', strength: 2 })
-    .lean()
-    .exec();
-
-  // console.log(duplicateUsername);
+  // Duplicate check
+  const duplicateUsername = await isDuplicateUsername(username);
   if (duplicateUsername) {
     // if we have a user that is not our user and has same email/username then its a duplicate
     const isUsernameDuplicate =
@@ -134,40 +119,38 @@ const updateUser: RequestHandler<
       duplicateUsername._id.toString() !== id;
 
     if (isUsernameDuplicate) {
-      return res.status(409).json({ message: 'Username already exists!' });
+      return res
+        .status(409)
+        .json({ message: 'This username is owned by someone else!' });
     }
   }
 
   // Duplicate email
-  const duplicateEmail = await User.findOne({
-    email,
-  })
-    .collation({ locale: 'en', strength: 2 })
-    .lean()
-    .exec();
-
-  // console.log(duplicateEmail);
+  const duplicateEmail = await isDuplicateEmail(email);
   if (duplicateEmail) {
     // if we have a user that is not our user and has same email/username then its a duplicate
     const isEmailDuplicate =
       duplicateEmail.email.toLowerCase() === email.toLowerCase() &&
-      duplicateEmail._id.toString() !== id;
+      duplicateEmail._id.toString() !== user.id;
 
     if (isEmailDuplicate) {
       return res.status(409).json({ message: 'Email already exists!' });
     }
   }
 
-  user.username = username;
-  user.email = email;
-  user.roles = roles;
-  if (password) {
-    user.password = await bcrypt.hash(password, 10);
+  // user.username = username;
+  // user.email = email;
+  // user.roles = roles;
+  // if (password) {
+  //   user.password = await bcrypt.hash(password, 10);
+  // }
+
+  const updatedUser = await updateExistingUser(req.body);
+  if (updatedUser)
+    res.status(200).json({ message: `${updatedUser.username} is updated!` });
+  else {
+    res.status(500).json({ message: 'Error updating the user details' });
   }
-
-  const updatedUser = await user.save();
-
-  res.json({ message: `${updatedUser.username} is updated!` });
 };
 
 // -----------------------------------------------------------------------------
@@ -189,10 +172,7 @@ const deleteUser: RequestHandler<
 
   //TODO: check for notes and projects of this user
 
-  const foundProjects = await Project.find()
-    .where('userId')
-    .equals(userId)
-    .exec();
+  const foundProjects = await findAllProjectsOfUser(userId);
   if (foundProjects.length !== 0)
     return res.status(400).json({
       message:
@@ -200,13 +180,13 @@ const deleteUser: RequestHandler<
     });
 
   // check if user exist
-  const user = await User.findById(userId).exec();
+  const user = await getUserById(userId);
   if (!user) {
     return res.status(400).json({ message: 'User not found!' });
   }
 
   // delete user
-  const result = await User.findByIdAndDelete(userId);
+  const result = await deleteUserById(req.body);
   if (!result) {
     return res.status(500).json({ message: 'Error in deleting the User' });
   }
@@ -216,31 +196,3 @@ const deleteUser: RequestHandler<
 };
 
 export { createNewUser, getAllUsers, deleteUser, updateUser };
-
-// ---- supposed to go in updateUser
-// check if the new data is duplicate
-// const duplicateUser = await User.findOne({
-//   $or: [{ email }, { username }],
-// })
-//   .collation({ locale: 'en', strength: 2 })
-//   .lean()
-//   .exec();
-
-// console.log(duplicateUser);
-// if (duplicateUser) {
-//   // if we have a user that is not our user and has same email/username then its a duplicate
-//   const isEmailDuplicate =
-//     duplicateUser.email.toLowerCase() === email.toLowerCase() &&
-//     duplicateUser._id.toString() !== id;
-//   const isUsernameDuplicate =
-//     duplicateUser.username.toLowerCase() === username.toLowerCase() &&
-//     duplicateUser._id.toString() !== id;
-
-//   if (isEmailDuplicate) {
-//     return res.status(409).json({ message: 'Email already exists!' });
-//   }
-
-//   if (isUsernameDuplicate) {
-//     return res.status(409).json({ message: 'Username already exists!' });
-//   }
-// }
