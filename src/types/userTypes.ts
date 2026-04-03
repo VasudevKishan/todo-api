@@ -1,9 +1,9 @@
 import { UserType } from '../models/User.js';
 
-interface getAllUsersResBody {
+export interface getAllUsersResponse {
   users: UserType[];
 }
-export type getAllUsersResponse = getAllUsersResBody | { message: string };
+// export type getAllUsersResponse = getAllUsersResBody;
 
 // -----------------------------------------------------------------------------
 
@@ -24,7 +24,8 @@ export interface UpdateUserReqBody {
   username: string;
   email: string;
   password?: string;
-  roles: string;
+  // roles: string;
+  roles: ('User' | 'Admin')[];
 }
 
 export type UpdateUserResBody = { message: string };
