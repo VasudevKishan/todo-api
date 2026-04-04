@@ -10,6 +10,7 @@ import {
   logoutResType,
   refreshResType,
 } from '../types/authTypes.js';
+import { isValidUsername, isPasswordValid } from '../services/userService.js';
 
 const accessTokenExpiry = '15m';
 const refreshTokenExpiry = '1d';
@@ -28,6 +29,12 @@ const login: RequestHandler<
   if (!username || !password)
     return res.status(400).json({ message: 'All fields are required' });
 
+  if (!isValidUsername(username) || !isPasswordValid(password)) {
+    return res
+      .status(400)
+      .json({ message: 'Invalid username or password format' });
+  }
+
   const foundUser = await User.findOne({ username }).exec();
 
   if (!foundUser) return res.status(401).json({ message: 'Unauthorized' });
@@ -45,7 +52,7 @@ const login: RequestHandler<
       },
     },
     ACCESS_TOKEN_SECRET,
-    { expiresIn: accessTokenExpiry }
+    { expiresIn: accessTokenExpiry },
   );
   const refreshToken = jwt.sign(
     {
@@ -54,7 +61,7 @@ const login: RequestHandler<
       },
     },
     REFRESH_TOKEN_SECRET,
-    { expiresIn: refreshTokenExpiry }
+    { expiresIn: refreshTokenExpiry },
   );
 
   // secure jwt cookie with refresh token
@@ -89,7 +96,7 @@ const refresh: RequestHandler<
     REFRESH_TOKEN_SECRET,
     async (
       err: jwt.VerifyErrors | null,
-      decoded: string | jwt.JwtPayload | undefined
+      decoded: string | jwt.JwtPayload | undefined,
     ) => {
       if (err) return res.status(403).json({ message: 'Forbidden' });
 
@@ -111,10 +118,10 @@ const refresh: RequestHandler<
           },
         },
         ACCESS_TOKEN_SECRET,
-        { expiresIn: accessTokenExpiry }
+        { expiresIn: accessTokenExpiry },
       );
       res.json({ accessToken });
-    }
+    },
   );
 };
 
@@ -163,7 +170,7 @@ const whoAmI: RequestHandler<
     REFRESH_TOKEN_SECRET,
     async (
       err: jwt.VerifyErrors | null,
-      decoded: string | jwt.JwtPayload | undefined
+      decoded: string | jwt.JwtPayload | undefined,
     ) => {
       if (err) return res.status(403).json({ message: 'Forbidden' });
 
@@ -183,7 +190,7 @@ const whoAmI: RequestHandler<
       };
 
       res.json(me);
-    }
+    },
   );
 };
 

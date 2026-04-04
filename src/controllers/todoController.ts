@@ -20,6 +20,8 @@ import {
   delete_todo,
   findTodoById,
   getTodosByUserIdAndFilter,
+  isValidTodoDescription,
+  isValidTodoTitle,
   update_Todo,
 } from '../services/todoService.js';
 import { findProjectByIdAndUserId } from '../services/projectService.js';
@@ -134,6 +136,12 @@ const createNewTodo: RequestHandler<
     typeof starred !== 'boolean'
   ) {
     return res.status(400).json({ message: 'All fields are required' });
+  }
+
+  if (!isValidTodoTitle(title) || !isValidTodoDescription(description)) {
+    return res
+      .status(400)
+      .json({ message: 'Invalid Todo title or description' });
   }
 
   const user = await getUserByIdWithoutPassword(userId);
