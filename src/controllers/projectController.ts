@@ -1,6 +1,5 @@
 import { RequestHandler } from 'express';
 import Project, { ProjectType } from '../models/Project.js';
-import User from '../models/User.js';
 import Todo from '../models/Todo.js';
 import {
   getMyProjectsRes,
@@ -12,6 +11,14 @@ import {
   updateMyProjectParams,
   deleteMyProjectParams,
 } from '../types/projectTypes.js';
+import {
+  createProject,
+  deleteProject,
+  findAllProjectsOfUser,
+  findDuplicateProjectByUserId,
+  findProjectById,
+} from '../services/projectService.js';
+import { findTodosByProject } from '../services/todoService.js';
 
 // @desc Get projects of a user
 // @desc GET /myprojects
@@ -35,20 +42,10 @@ const getMyProjects: RequestHandler<
   //     .status(400)
   //     .json({ message: `User with ID ${userId} does not exist!` });
 
-  const myProjects = await Project.find()
-    .where('userId')
-    .equals(userId)
-    .lean()
-    .exec();
+  const myProjects = await findAllProjectsOfUser(userId);
 
   if (!myProjects)
-    return res.status(400).json({ message: 'No Projects found!' });
-
-  // const formattedProjects = myProjects.map((p) => ({
-  //   _id: p._id,
-  //   projectName: p.projectName,
-  //   userId: p.userId,
-  // }));
+    return res.status(500).json({ message: 'Error fetching projects' });
 
   res.json({ projects: myProjects });
 };
@@ -73,29 +70,19 @@ const createNewProject: RequestHandler<
   if (!projectName || !userId)
     return res.status(400).json({ message: 'All fields are required!' });
 
-  const duplicate = await Project.findOne({ projectName })
-    .where('userId')
-    .equals(userId)
-    .collation({ locale: 'en', strength: 2 })
-    .lean()
-    .exec();
+  const duplicate = await findDuplicateProjectByUserId(projectName, userId);
 
   if (duplicate) {
-    return res.status(409).json({ message: 'Duplicate Project Name' });
+    return res.status(409).json({ message: 'Project Name already exist.' });
   }
 
-  const newProjectObj = {
-    projectName,
-    userId,
-  };
-
-  const newProject = await Project.create(newProjectObj);
+  const newProject = await createProject(projectName, userId);
 
   if (newProject)
     res
       .status(201)
       .json({ message: `New Project - ${projectName} is created!` });
-  else res.status(400).json({ message: 'Invalid user data received.' });
+  else res.status(500).json({ message: 'Error creating project' });
 };
 
 // -----------------------------------------------------------------------------
@@ -118,19 +105,14 @@ const updateMyProject: RequestHandler<
   if (!projectId || !projectName)
     return res.status(400).json({ message: 'All fields are required!' });
 
-  const project = await Project.findById(projectId).exec();
+  const project = await findProjectById(projectId);
 
   if (!project) return res.status(400).json({ message: 'Project not found!' });
 
   if (project.userId.toString() !== userId)
     return res.status(403).json({ message: 'Unauthorized! Not your Todo' });
 
-  const duplicate = await Project.findOne({ projectName })
-    .where('userId')
-    .equals(userId)
-    .collation({ locale: 'en', strength: 2 })
-    .lean()
-    .exec();
+  const duplicate = await findDuplicateProjectByUserId(projectName, userId);
 
   if (duplicate)
     return res
@@ -162,24 +144,22 @@ const deleteMyProject: RequestHandler<
   if (!projectId)
     return res.status(400).json({ message: 'All fields are required!' });
 
-  const project = await Project.findById(projectId).exec();
-  if (!project) return res.status(400).json({ message: 'Project not found!' });
+  const project = await findProjectById(projectId);
+  if (!project) return res.status(404).json({ message: 'Project not found!' });
   if (project.userId.toString() !== userId)
     return res.status(403).json({ message: 'Unauthorized! Not your Project' });
 
-  const foundTodos = await Todo.find()
-    .where('projectId')
-    .equals(projectId)
-    .exec();
+  const foundTodos = await findTodosByProject(projectId);
+
   if (foundTodos.length !== 0)
     return res.status(400).json({
       message: 'Delete Todos under this project to delete the project',
     });
 
-  const foundProject = await Project.findByIdAndDelete(projectId);
+  const foundProject = await deleteProject(projectId);
 
   if (!foundProject)
-    return res.status(400).json({ message: 'Project not found!' });
+    return res.status(500).json({ message: 'Error deleting project' });
 
   res.json({
     message: `Project ${foundProject.projectName} with ID ${foundProject._id} deleted`,
