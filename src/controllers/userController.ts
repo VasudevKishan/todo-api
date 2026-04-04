@@ -18,6 +18,9 @@ import {
   updateExistingUser,
   deleteUserById,
   findAllUsers,
+  isValidEmail,
+  isValidUsername,
+  isPasswordValid,
 } from '../services/userService.js';
 import { findAllProjectsOfUser } from '../services/projectService.js';
 
@@ -50,6 +53,16 @@ const createNewUser: RequestHandler<
   // data check
   if (!username || !email || !password) {
     return res.status(400).json({ message: 'All fields are required!' });
+  }
+
+  if (
+    !isValidUsername(username) ||
+    !isValidEmail(email) ||
+    !isPasswordValid(password)
+  ) {
+    return res
+      .status(400)
+      .json({ message: 'Invalid username or email format' });
   }
 
   // duplicate check
@@ -97,6 +110,12 @@ const updateUser: RequestHandler<
   // check data
   if (!id || !username || !email || !Array.isArray(roles) || !roles.length) {
     return res.status(400).json({ message: 'All fields are required' });
+  }
+
+  if (!isValidUsername(username) || !isValidEmail(email)) {
+    return res
+      .status(400)
+      .json({ message: 'Invalid username or email format' });
   }
 
   if (id !== req.body.id) {
