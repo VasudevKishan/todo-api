@@ -1,6 +1,4 @@
 import { RequestHandler } from 'express';
-import Project, { ProjectType } from '../models/Project.js';
-import Todo from '../models/Todo.js';
 import {
   getMyProjectsRes,
   createNewProjectReqBody,
