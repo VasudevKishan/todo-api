@@ -19,6 +19,16 @@ export const findDuplicateProjectByUserId = async (
 export const findProjectById = async (projectId: string) => {
   return await Project.findById(projectId).exec();
 };
+export const findProjectByIdAndUserId = async (
+  projectId: string,
+  userId: string,
+) => {
+  return await Project.findById(projectId)
+    .where('userId')
+    .equals(userId)
+    .lean()
+    .exec();
+};
 
 export const createProject = async (projectName: string, userId: string) => {
   const newProjectObj = {
