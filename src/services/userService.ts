@@ -6,6 +6,22 @@ import {
 } from '../types/userTypes.js';
 import bcrypt from 'bcrypt';
 
+export const isValidUsername = (username: string) => {
+  return username.length >= 4 && username.length <= 15;
+};
+
+export const isValidEmail = (email: string) => {
+  const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return regex.test(email);
+};
+
+export const isPasswordValid = (password: string) => {
+  const regex =
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@.#$!%*?&])[A-Za-z\d@.#$!%*?&]{8,15}$/;
+
+  return regex.test(password);
+};
+
 export const isDuplicateUsername = async (username: string) => {
   const duplicateUser = await User.findOne({ username })
     .collation({ locale: 'en', strength: 2 })

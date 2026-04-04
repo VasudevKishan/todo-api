@@ -15,6 +15,7 @@ import {
   findAllProjectsOfUser,
   findDuplicateProjectByUserId,
   findProjectById,
+  isValidProjectName,
 } from '../services/projectService.js';
 import { findTodosByProject } from '../services/todoService.js';
 
@@ -68,6 +69,10 @@ const createNewProject: RequestHandler<
   if (!projectName || !userId)
     return res.status(400).json({ message: 'All fields are required!' });
 
+  if (!isValidProjectName(projectName)) {
+    return res.status(400).json({ message: 'Invalid Project Name' });
+  }
+
   const duplicate = await findDuplicateProjectByUserId(projectName, userId);
 
   if (duplicate) {
@@ -102,6 +107,10 @@ const updateMyProject: RequestHandler<
 
   if (!projectId || !projectName)
     return res.status(400).json({ message: 'All fields are required!' });
+
+  if (!isValidProjectName(projectName)) {
+    return res.status(400).json({ message: 'Invalid Project Name' });
+  }
 
   const project = await findProjectById(projectId);
 

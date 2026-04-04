@@ -1,5 +1,9 @@
 import Project, { ProjectType } from '../models/Project.js';
 
+export const isValidProjectName = (projectName: string) => {
+  return projectName.length >= 3 && projectName.length <= 10;
+};
+
 export const findAllProjectsOfUser = async (userId: string) => {
   return await Project.find().where('userId').equals(userId).exec();
 };

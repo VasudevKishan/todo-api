@@ -6,6 +6,13 @@ export const findTodosByProject = async (projectId: string) => {
   return await Todo.find().where('projectId').equals(projectId).exec();
 };
 
+export const isValidTodoTitle = (title: string) => {
+  return title.length >= 3 && title.length <= 25;
+};
+export const isValidTodoDescription = (description: string) => {
+  return description.length <= 200;
+};
+
 export const getTodosByUserIdAndFilter = async (
   userId: string,
   filter?: string,
