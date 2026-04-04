@@ -32,6 +32,10 @@ export const getUserById = async (id: string) => {
   return await User.findById(id).exec();
 };
 
+export const getUserByIdWithoutPassword = async (id: string) => {
+  return await User.findById(id).select('-password').lean().exec();
+};
+
 export const createUser = async (newUserReqBody: createNewUserReqBody) => {
   // hash password
   const hashedPwd = await bcrypt.hash(newUserReqBody.password, 10);
