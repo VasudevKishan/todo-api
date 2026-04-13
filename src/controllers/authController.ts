@@ -30,9 +30,7 @@ const login: RequestHandler<
     return res.status(400).json({ message: 'All fields are required' });
 
   if (!isValidUsername(username) || !isPasswordValid(password)) {
-    return res
-      .status(400)
-      .json({ message: 'Invalid username or password format' });
+    return res.status(401).json({ message: 'Invalid username or password' });
   }
 
   const foundUser = await User.findOne({ username }).exec();
