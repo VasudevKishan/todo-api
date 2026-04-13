@@ -178,10 +178,9 @@ const updateTodo: RequestHandler<
   // const { todoId } = req.params;
   // console.log('todo id:' + todoId);
   const { todoId } = req.params;
-  const { title, description, starred, dueAt, projectId, completed } = req.body;
+  // const { title, description, starred, dueAt, projectId, completed } = req.body;
 
-  if (!todoId)
-    return res.status(400).json({ message: 'Todo Id is required to update!' });
+  if (!todoId) return res.status(400).json({ message: 'Invald Todo ID!' });
 
   const todo = await findTodoById(todoId);
   if (!todo) return res.status(404).json({ message: 'Todo not found' });

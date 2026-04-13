@@ -7,7 +7,7 @@ export const findTodosByProject = async (projectId: string) => {
 };
 
 export const isValidTodoTitle = (title: string) => {
-  return title.length >= 3 && title.length <= 25;
+  return title.length >= 3 && title.length <= 40;
 };
 export const isValidTodoDescription = (description: string) => {
   return description.length <= 200;
